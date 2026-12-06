@@ -1,0 +1,44 @@
+{
+  "name": "@velutinous/quill",
+  "version": "0.1.0",
+  "description": "A small programming language with a hand-written lexer, a Pratt parser, a single-pass bytecode compiler and a stack VM — all in plain JavaScript, zero dependencies.",
+  "type": "module",
+  "bin": {
+    "quill": "bin/quill.js"
+  },
+  "main": "lib/index.js",
+  "exports": {
+    ".": "./lib/index.js"
+  },
+  "files": [
+    "lib",
+    "bin",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test",
+    "start": "node bin/quill.js"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "keywords": [
+    "programming-language",
+    "interpreter",
+    "compiler",
+    "bytecode",
+    "virtual-machine",
+    "lexer",
+    "parser",
+    "pratt-parser",
+    "closures",
+    "from-scratch"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/velutinous/quill.git"
+  },
+  "homepage": "https://velutinous.github.io/quill/demo/",
+  "license": "MIT"
+}

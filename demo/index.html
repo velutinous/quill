@@ -1,0 +1,442 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Quill — a little language, running in your browser</title>
+    <meta
+      name="description"
+      content="Quill is a small programming language with a hand-written lexer, a Pratt parser, a single-pass bytecode compiler and a stack VM — all in plain JavaScript. This page runs the real compiler and virtual machine, live."
+    />
+    <meta property="og:title" content="Quill — a programming language from scratch" />
+    <meta
+      property="og:description"
+      content="Lexer, parser, bytecode compiler and stack VM in plain JavaScript. Run real programs and watch them compile to bytecode, live in the browser."
+    />
+    <meta property="og:type" content="website" />
+    <meta property="og:image" content="https://velutinous.github.io/quill/social.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <style>
+      :root {
+        --bg: #0f1117;
+        --panel: #161922;
+        --panel-2: #1b1f2a;
+        --line: #272b38;
+        --ink: #e6e9f2;
+        --muted: #8b93a7;
+        --accent: #7cc5ff;
+        --accent-2: #c3a6ff;
+        --ok: #7ee0a8;
+        --err: #ff8c8c;
+        --kw: #c3a6ff;
+        --num: #ffcf7a;
+        --str: #7ee0a8;
+        --com: #5b6478;
+        --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Fira Code", Menlo,
+          Consolas, monospace;
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto,
+          sans-serif;
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; height: 100%; }
+      body {
+        background: radial-gradient(1200px 600px at 20% -10%, #1a2030 0%, var(--bg) 55%);
+        color: var(--ink);
+        font-family: var(--sans);
+        -webkit-font-smoothing: antialiased;
+        display: flex;
+        flex-direction: column;
+        min-height: 100%;
+      }
+      header {
+        padding: 26px clamp(16px, 4vw, 48px) 10px;
+        display: flex;
+        align-items: baseline;
+        gap: 16px;
+        flex-wrap: wrap;
+      }
+      .logo {
+        font-weight: 700;
+        font-size: 22px;
+        letter-spacing: -0.3px;
+      }
+      .logo .nib { color: var(--accent); }
+      .tag { color: var(--muted); font-size: 14px; }
+      .links { margin-left: auto; display: flex; gap: 14px; font-size: 14px; }
+      .links a { color: var(--accent); text-decoration: none; }
+      .links a:hover { text-decoration: underline; }
+
+      main {
+        flex: 1;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 16px;
+        padding: 10px clamp(16px, 4vw, 48px) 20px;
+        min-height: 0;
+      }
+      @media (max-width: 860px) { main { grid-template-columns: 1fr; } }
+
+      .col { display: flex; flex-direction: column; min-height: 0; gap: 12px; }
+
+      .examples { display: flex; flex-wrap: wrap; gap: 8px; }
+      .examples button {
+        background: var(--panel-2);
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        padding: 6px 13px;
+        font-size: 13px;
+        cursor: pointer;
+        transition: border-color 0.15s, color 0.15s;
+      }
+      .examples button:hover { border-color: var(--accent); color: var(--accent); }
+      .examples button.active { border-color: var(--accent); color: var(--accent); }
+
+      .editor-wrap {
+        position: relative;
+        flex: 1;
+        min-height: 220px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        overflow: hidden;
+        background: var(--panel);
+      }
+      textarea {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+        resize: none;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        color: var(--ink);
+        font-family: var(--mono);
+        font-size: 14px;
+        line-height: 1.6;
+        padding: 16px 18px;
+        tab-size: 2;
+        white-space: pre;
+      }
+      .toolbar { display: flex; align-items: center; gap: 10px; }
+      .run {
+        background: linear-gradient(180deg, var(--accent) 0%, #4ea8ec 100%);
+        color: #06223a;
+        font-weight: 650;
+        border: 0;
+        border-radius: 10px;
+        padding: 10px 20px;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      .run:hover { filter: brightness(1.06); }
+      .hint { color: var(--muted); font-size: 13px; }
+      kbd {
+        font-family: var(--mono);
+        background: var(--panel-2);
+        border: 1px solid var(--line);
+        border-bottom-width: 2px;
+        border-radius: 5px;
+        padding: 1px 6px;
+        font-size: 12px;
+      }
+
+      .tabs { display: flex; gap: 6px; }
+      .tabs button {
+        background: transparent;
+        color: var(--muted);
+        border: 0;
+        border-bottom: 2px solid transparent;
+        padding: 6px 4px;
+        margin-right: 10px;
+        font-size: 13px;
+        cursor: pointer;
+      }
+      .tabs button.active { color: var(--ink); border-color: var(--accent); }
+
+      .view {
+        flex: 1;
+        min-height: 220px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--panel);
+        overflow: auto;
+        padding: 14px 16px;
+        font-family: var(--mono);
+        font-size: 13px;
+        line-height: 1.55;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .view .meta {
+        color: var(--muted);
+        font-size: 12px;
+        margin-bottom: 10px;
+        padding-bottom: 10px;
+        border-bottom: 1px solid var(--line);
+      }
+      .view .ret { color: var(--accent-2); }
+      .view .error { color: var(--err); }
+      .view .empty { color: var(--muted); }
+
+      /* bytecode disassembly colouring */
+      .bc-line { display: block; }
+      .bc-off { color: var(--com); }
+      .bc-op { color: var(--accent); }
+      .bc-arg { color: var(--num); }
+      .bc-note { color: var(--muted); }
+      .bc-head { color: var(--accent-2); margin-top: 8px; }
+
+      footer {
+        padding: 14px clamp(16px, 4vw, 48px) 26px;
+        color: var(--muted);
+        font-size: 13px;
+        border-top: 1px solid var(--line);
+      }
+      footer a { color: var(--accent); text-decoration: none; }
+    </style>
+  </head>
+  <body>
+    <header>
+      <div class="logo"><span class="nib">✒</span> Quill</div>
+      <div class="tag">a programming language with a bytecode compiler and a stack VM — in plain JavaScript</div>
+      <div class="links">
+        <a href="https://github.com/velutinous/quill">Source</a>
+        <a href="https://github.com/velutinous/quill#readme">How it works</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="col">
+        <div class="examples" id="examples"></div>
+        <div class="editor-wrap">
+          <textarea id="code" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+        </div>
+        <div class="toolbar">
+          <button class="run" id="run">▶ Run</button>
+          <span class="hint">or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>
+        </div>
+      </section>
+
+      <section class="col">
+        <div class="tabs">
+          <button data-tab="output" class="active">Output</button>
+          <button data-tab="bytecode">Bytecode</button>
+        </div>
+        <div class="view" id="output"><span class="empty">Run a program to see its output.</span></div>
+        <div class="view" id="bytecode" style="display: none">
+          <span class="empty">Run a program to see the bytecode the compiler emits.</span>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      Everything on this page runs in your browser — the lexer, the parser, the
+      bytecode compiler and the virtual machine. No server, no dependencies.
+      <a href="https://github.com/velutinous/quill">velutinous/quill</a>
+    </footer>
+
+    <script type="module">
+      import {
+        compileSource,
+        run,
+        tokenize,
+        disassemble,
+        quillStr,
+        LexError,
+        ParseError,
+        CompileError,
+        RuntimeError,
+      } from "../lib/index.js";
+
+      const EXAMPLES = {
+        "Fibonacci": `// Recursion: the classic Fibonacci sequence.
+fn fib(n) {
+  if (n < 2) { return n; }
+  return fib(n - 1) + fib(n - 2);
+}
+
+for (let i = 0; i < 12; i = i + 1) {
+  print("fib(" + str(i) + ") = " + str(fib(i)));
+}`,
+        "Closures": `// A closure captures the variable it needs and keeps it alive.
+fn makeCounter(start) {
+  let n = start;
+  return fn() {
+    n = n + 1;
+    return n;
+  };
+}
+
+let count = makeCounter(10);
+print(count());   // 11
+print(count());   // 12
+print(count());   // 13`,
+        "FizzBuzz": `// Control flow and string building.
+for (let i = 1; i <= 20; i = i + 1) {
+  if (i % 15 == 0) { print("FizzBuzz"); }
+  else if (i % 3 == 0) { print("Fizz"); }
+  else if (i % 5 == 0) { print("Buzz"); }
+  else { print(str(i)); }
+}`,
+        "Data structures": `// Arrays and maps, with higher-order functions.
+fn map(xs, f) {
+  let out = [];
+  for (let i = 0; i < len(xs); i = i + 1) { push(out, f(xs[i])); }
+  return out;
+}
+
+let nums = [1, 2, 3, 4, 5];
+let squares = map(nums, fn(x) { return x * x; });
+print(squares);
+
+let person = { name: "Ada", born: 1815 };
+print(person.name + " was born in " + str(person.born));`,
+        "Prime sieve": `// Sieve of Eratosthenes, returning the primes below n.
+fn primesBelow(n) {
+  let sieve = [];
+  for (let i = 0; i < n; i = i + 1) { push(sieve, true); }
+  let out = [];
+  for (let p = 2; p < n; p = p + 1) {
+    if (sieve[p]) {
+      push(out, p);
+      for (let k = p * p; k < n; k = k + p) { sieve[k] = false; }
+    }
+  }
+  return out;
+}
+
+print(primesBelow(50));`,
+      };
+
+      const codeEl = document.getElementById("code");
+      const outEl = document.getElementById("output");
+      const bcEl = document.getElementById("bytecode");
+      const exEl = document.getElementById("examples");
+
+      // Example chips
+      let activeChip = null;
+      for (const name of Object.keys(EXAMPLES)) {
+        const b = document.createElement("button");
+        b.textContent = name;
+        b.onclick = () => {
+          codeEl.value = EXAMPLES[name];
+          if (activeChip) activeChip.classList.remove("active");
+          b.classList.add("active");
+          activeChip = b;
+          execute();
+        };
+        exEl.appendChild(b);
+        if (!activeChip) {
+          activeChip = b;
+          b.classList.add("active");
+        }
+      }
+      codeEl.value = EXAMPLES["Fibonacci"];
+
+      // Tabs
+      for (const t of document.querySelectorAll(".tabs button")) {
+        t.onclick = () => {
+          document.querySelectorAll(".tabs button").forEach((x) => x.classList.remove("active"));
+          t.classList.add("active");
+          const tab = t.dataset.tab;
+          outEl.style.display = tab === "output" ? "block" : "none";
+          bcEl.style.display = tab === "bytecode" ? "block" : "none";
+        };
+      }
+
+      function esc(s) {
+        return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+      }
+
+      function describe(err) {
+        const label =
+          err instanceof LexError
+            ? "Lex error"
+            : err instanceof ParseError
+              ? "Parse error"
+              : err instanceof CompileError
+                ? "Compile error"
+                : err instanceof RuntimeError
+                  ? "Runtime error"
+                  : "Error";
+        return `${label}: ${err.message}`;
+      }
+
+      // Colour a disassembly line like "  0007  GET_GLOBAL    1  (print)".
+      function colourBytecode(text) {
+        return text
+          .split("\n")
+          .map((line) => {
+            if (/arity/.test(line))
+              return `<span class="bc-line bc-head">${esc(line)}</span>`;
+            const m = line.match(/^(\s*)(\d{4})\s+([A-Z_]+)(.*)$/);
+            if (!m) return `<span class="bc-line">${esc(line) || "&nbsp;"}</span>`;
+            const [, indent, off, op, rest] = m;
+            const restHtml = esc(rest)
+              .replace(/(-&gt;)\s*(\d+)/, '$1 <span class="bc-arg">$2</span>')
+              .replace(/\((.*)\)/, '<span class="bc-note">($1)</span>')
+              .replace(/(\s)(\d+)(\s|$)/, '$1<span class="bc-arg">$2</span>$3');
+            return `<span class="bc-line">${indent}<span class="bc-off">${off}</span>  <span class="bc-op">${op}</span>${restHtml}</span>`;
+          })
+          .join("");
+      }
+
+      function execute() {
+        const src = codeEl.value;
+        let fn, tokenCount;
+        try {
+          tokenCount = tokenize(src).length - 1; // minus EOF
+          fn = compileSource(src, { repl: true }); // echo a trailing expression
+        } catch (err) {
+          outEl.innerHTML = `<span class="error">${esc(describe(err))}</span>`;
+          bcEl.innerHTML = `<span class="empty">— no bytecode (compilation failed) —</span>`;
+          return;
+        }
+
+        // Bytecode view
+        const bcText = disassemble(fn);
+        const bytes = fn.chunk.code.length;
+        bcEl.innerHTML =
+          `<div class="meta">${tokenCount} tokens · ${fn.chunk.constants.length} constants · ${bytes} bytes of bytecode</div>` +
+          colourBytecode(bcText);
+
+        // Output view
+        const t0 = performance.now();
+        try {
+          const result = run(fn, { maxSteps: 50_000_000 });
+          const ms = (performance.now() - t0).toFixed(1);
+          const lines = result.output;
+          let html = `<div class="meta">ran in ${ms} ms · ${lines.length} line${lines.length === 1 ? "" : "s"} printed</div>`;
+          html += lines.length
+            ? esc(lines.join("\n"))
+            : `<span class="empty">(no output)</span>`;
+          if (result.value !== null && result.value !== undefined) {
+            html += `\n<span class="ret">=> ${esc(quillStr(result.value))}</span>`;
+          }
+          outEl.innerHTML = html;
+        } catch (err) {
+          outEl.innerHTML = `<span class="error">${esc(describe(err))}</span>`;
+        }
+      }
+
+      document.getElementById("run").onclick = execute;
+      codeEl.addEventListener("keydown", (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+          e.preventDefault();
+          execute();
+        }
+        // soft-tab
+        if (e.key === "Tab") {
+          e.preventDefault();
+          const s = codeEl.selectionStart,
+            en = codeEl.selectionEnd;
+          codeEl.value = codeEl.value.slice(0, s) + "  " + codeEl.value.slice(en);
+          codeEl.selectionStart = codeEl.selectionEnd = s + 2;
+        }
+      });
+
+      execute();
+    </script>
+  </body>
+</html>
