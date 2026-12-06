@@ -8,6 +8,7 @@ import {
   tokenize as lex,
   run,
   disassemble,
+  optimize,
   tokenize,
   parse,
   RuntimeError,
@@ -344,6 +345,46 @@ test("break discards body locals (even captured ones) correctly", () => {
 test("break and continue outside a loop are compile errors", () => {
   assert.throws(() => interpret("break;"), CompileError);
   assert.throws(() => interpret("fn f() { continue; } f();"), CompileError);
+});
+
+// --- constant-folding optimizer ----------------------------------------------
+
+function bytes(src, opts) {
+  return compile(parseSrc(lex(src)), opts).chunk.code.length;
+}
+
+test("the optimizer folds a constant expression to fewer bytes", () => {
+  const src = "print(2 + 3 * 4);";
+  const unopt = compile(parseSrc(lex(src))).chunk;
+  const opt = compile(optimize(parseSrc(lex(src)))).chunk;
+  assert.ok(opt.code.length < unopt.code.length, "optimized bytecode should be shorter");
+  assert.ok(opt.constants.includes(14), "2 + 3 * 4 should fold to the constant 14");
+});
+
+test("optimized and unoptimized programs produce identical output", () => {
+  const progs = [
+    'print(2 + 3 * 4); print("a" + "b"); print(1 < 2); print(not nil);',
+    "print(true and 7); print(false or 9); print(-(3 + 4));",
+    "let x = 2; for (let i = 0; i < 1 + 1; i = i + 1) { print(x * 3); }",
+    'print("n=" + 1); print(nil == 0);', // mixed cases the optimizer must NOT fold
+  ];
+  for (const p of progs) {
+    const a = run(compileSource(p, { optimize: false })).output;
+    const b = run(compileSource(p, { optimize: true })).output;
+    assert.deepEqual(b, a, `mismatch for: ${p}`);
+  }
+});
+
+test("the optimizer does not fold division by zero (it stays a runtime error)", () => {
+  assert.ok(bytes("print(10 / 0);", { optimize: true }) >= 5);
+  assert.throws(() => interpret("print(10 / 0);"), RuntimeError);
+});
+
+test("the optimizer leaves the input AST unmutated", () => {
+  const ast = parseSrc(lex("print(2 + 3);"));
+  const before = JSON.stringify(ast);
+  optimize(ast);
+  assert.equal(JSON.stringify(ast), before);
 });
 
 // --- REPL support: last-expression value and persistent globals --------------
