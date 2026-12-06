@@ -11,6 +11,7 @@ import {
   tokenize,
   parse,
   RuntimeError,
+  CompileError,
 } from "../lib/index.js";
 
 // Run source and return the printed lines.
@@ -293,6 +294,56 @@ test("logical operators short-circuit via jumps", () => {
     "false",
     "true",
   ]);
+});
+
+// --- break and continue ------------------------------------------------------
+
+test("break exits a while loop early", () => {
+  assert.deepEqual(
+    out("let i = 0; while (true) { if (i == 3) { break; } print(i); i = i + 1; }"),
+    ["0", "1", "2"],
+  );
+});
+
+test("continue in a for loop still runs the increment", () => {
+  // If continue skipped the increment this would loop forever.
+  assert.deepEqual(
+    out("for (let i = 0; i < 8; i = i + 1) { if (i % 3 != 0) { continue; } print(i); }"),
+    ["0", "3", "6"],
+  );
+});
+
+test("break only exits the innermost loop", () => {
+  assert.deepEqual(
+    out(
+      "for (let i = 0; i < 3; i = i + 1) { for (let j = 0; j < 3; j = j + 1) { if (j == 1) { break; } print(str(i) + str(j)); } }",
+    ),
+    ["00", "10", "20"],
+  );
+});
+
+test("break leaves the stack clean for code after the loop", () => {
+  assert.deepEqual(
+    out(
+      "let r = 0; let i = 0; while (i < 10) { i = i + 1; if (i == 5) { break; } r = r + i; } print(r + i);",
+    ),
+    ["15"], // r = 1+2+3+4 = 10, i = 5, so r + i = 15
+  );
+});
+
+test("break discards body locals (even captured ones) correctly", () => {
+  // Each iteration declares a local captured by a closure, then breaks.
+  assert.deepEqual(
+    out(
+      "let fns = []; for (let i = 0; i < 5; i = i + 1) { let k = i * 10; push(fns, fn() { return k; }); if (i == 2) { break; } } print(fns[0]()); print(fns[2]()); print(len(fns));",
+    ),
+    ["0", "20", "3"],
+  );
+});
+
+test("break and continue outside a loop are compile errors", () => {
+  assert.throws(() => interpret("break;"), CompileError);
+  assert.throws(() => interpret("fn f() { continue; } f();"), CompileError);
 });
 
 // --- REPL support: last-expression value and persistent globals --------------

@@ -92,6 +92,7 @@ console.log(value);  // 42
 | Function expressions / closures | `let f = fn(x) { return x + 1; };` |
 | Conditionals | `if (a > b) { ... } else { ... }` |
 | Loops | `while (c) { ... }`  ·  `for (let i = 0; i < n; i = i + 1) { ... }` |
+| Early exit | `break;`  ·  `continue;` (unwind locals and close captured variables correctly) |
 | Arithmetic & comparison | `+ - * / %`  ·  `== != < <= > >=` |
 | Short-circuit logic | `a and b`  ·  `a or b`  ·  `not a` |
 | Strings | `"hello " + name` |
@@ -135,8 +136,9 @@ node --test
 
 The suite runs real programs end to end — arithmetic and precedence, scoping,
 recursion (`fib(20) == 6765`), four kinds of closure, control flow at exact
-iteration counts, data structures, runtime-error reporting and the
-infinite-loop step budget — plus the REPL's last-expression value and
+iteration counts, `break`/`continue` (including the stack unwinding when a
+closure has captured a loop-body variable), data structures, runtime-error
+reporting and the infinite-loop step budget — plus the REPL's last-expression value and
 persistent globals. Every feature in the table above is exercised by a program
 that must produce the right answer.
 
