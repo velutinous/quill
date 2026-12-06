@@ -18,6 +18,7 @@ import {
   run,
   disassemble,
   compileSource,
+  optimize,
   quillStr,
   LexError,
   ParseError,
@@ -42,10 +43,13 @@ function describe(err) {
   return err.stack || String(err);
 }
 
+// Constant folding is on by default; `--no-optimize` turns it off.
+let OPTIMIZE = true;
+
 function runSource(source, name) {
   let fn;
   try {
-    fn = compileSource(source);
+    fn = compileSource(source, { optimize: OPTIMIZE });
   } catch (err) {
     fail(describe(err) + (name ? ` [${name}]` : ""));
   }
@@ -60,7 +64,7 @@ function runSource(source, name) {
 
 function disasmSource(source, name) {
   try {
-    const fn = compileSource(source);
+    const fn = compileSource(source, { optimize: OPTIMIZE });
     process.stdout.write(disassemble(fn) + "\n");
   } catch (err) {
     fail(describe(err) + (name ? ` [${name}]` : ""));
@@ -139,7 +143,8 @@ function repl() {
       const src = buffer;
       buffer = "";
       try {
-        const fn = compile(parseEntry(src), { repl: true });
+        const ast = OPTIMIZE ? optimize(parseEntry(src)) : parseEntry(src);
+        const fn = compile(ast, { repl: true });
         const result = run(fn, {
           globals: session,
           onPrint: (l) => process.stdout.write(l + "\n"),
@@ -162,7 +167,13 @@ function repl() {
 }
 
 function main(argv) {
-  const args = argv.slice(2);
+  const args = argv.slice(2).filter((a) => {
+    if (a === "--no-optimize") {
+      OPTIMIZE = false;
+      return false; // consume the flag, wherever it appears
+    }
+    return true;
+  });
 
   if (args[0] === "--version" || args[0] === "-v") {
     process.stdout.write(VERSION + "\n");
@@ -176,6 +187,8 @@ function main(argv) {
         'quill -e "<source>"    run a one-line program',
         "quill disasm <file>    show the compiled bytecode",
         "quill                  start the REPL",
+        "",
+        "--no-optimize          disable constant folding (any command)",
       ].join("\n") + "\n",
     );
     return;

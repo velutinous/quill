@@ -69,7 +69,7 @@ quill> let x = 21
 quill> x * 2
 => 42
 
-# See the bytecode the compiler emits
+# See the bytecode the compiler emits (add --no-optimize to see it unfolded)
 node bin/quill.js disasm program.ql
 ```
 
@@ -111,6 +111,7 @@ The implementation is split into stages you can read independently:
 | --- | --- | --- |
 | [`lib/lexer.js`](lib/lexer.js) | **Lexer** | Scans source text into tokens; tracks line numbers; handles strings, numbers, comments. |
 | [`lib/parser.js`](lib/parser.js) | **Parser** | Recursive descent with **Pratt-style precedence climbing** for expressions; builds an AST. |
+| [`lib/optimize.js`](lib/optimize.js) | **Optimizer** | A **constant-folding** pass over the AST: `2 + 3 * 4` becomes the literal `14` before a single byte is emitted. On by default; behaviour-preserving. |
 | [`lib/compiler.js`](lib/compiler.js) | **Compiler** | A **single pass** over the AST that emits bytecode and resolves every variable to a stack slot, an upvalue, or a global — in the style of *Crafting Interpreters*' "clox". |
 | [`lib/vm.js`](lib/vm.js) | **VM** | A **stack machine** that executes the bytecode, with call frames, upvalues, and a step budget so runaway loops terminate. |
 | [`lib/disasm.js`](lib/disasm.js) | **Disassembler** | Renders a compiled function's bytecode so you can see exactly what runs. |
@@ -124,9 +125,18 @@ from a real bytecode language:
   *closed* — copied to the heap — so the returned function keeps working. This
   is how `makeCounter` above keeps counting.
 
-- **Jumps are patched.** `if`, `while`, `for` and short-circuit `and`/`or` all
-  compile to conditional jumps whose offsets are *back-patched* once the
-  compiler knows how far to jump. The disassembler shows the resolved targets.
+- **Jumps are patched.** `if`, `while`, `for`, `break`/`continue` and
+  short-circuit `and`/`or` all compile to conditional jumps whose offsets are
+  *back-patched* once the compiler knows how far to jump. The disassembler shows
+  the resolved targets.
+
+- **Constants are folded.** Before compiling, an optimizer pass evaluates
+  expressions whose operands are already known — `2 * 3.14159 * 10` compiles
+  straight to `62.8318`, `"a" + "b"` to `"ab"` — and simplifies short-circuit
+  logic. It is careful never to change behaviour: it won't fold `10 / 0`
+  (so the runtime error is preserved) or mixed-type operations the VM handles
+  specially. Toggle **Optimize** in the playground, or pass `--no-optimize` to
+  the CLI, to watch the bytecode grow back.
 
 ## Tests
 
@@ -138,7 +148,8 @@ The suite runs real programs end to end — arithmetic and precedence, scoping,
 recursion (`fib(20) == 6765`), four kinds of closure, control flow at exact
 iteration counts, `break`/`continue` (including the stack unwinding when a
 closure has captured a loop-body variable), data structures, runtime-error
-reporting and the infinite-loop step budget — plus the REPL's last-expression value and
+reporting, the infinite-loop step budget, and the optimizer (that folded and
+unfolded programs print identically, and that it never folds a division by zero) — plus the REPL's last-expression value and
 persistent globals. Every feature in the table above is exercised by a program
 that must produce the right answer.
 

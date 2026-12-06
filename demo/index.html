@@ -131,6 +131,16 @@
       }
       .run:hover { filter: brightness(1.06); }
       .hint { color: var(--muted); font-size: 13px; }
+      .opt {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        color: var(--muted);
+        font-size: 13px;
+        cursor: pointer;
+        user-select: none;
+      }
+      .opt input { accent-color: var(--accent); cursor: pointer; }
       kbd {
         font-family: var(--mono);
         background: var(--panel-2);
@@ -214,6 +224,7 @@
         </div>
         <div class="toolbar">
           <button class="run" id="run">▶ Run</button>
+          <label class="opt"><input type="checkbox" id="optimize" checked /> Optimize</label>
           <span class="hint">or press <kbd>Ctrl</kbd>+<kbd>Enter</kbd></span>
         </div>
       </section>
@@ -404,10 +415,12 @@ print(primesBelow(50));`,
 
       function execute() {
         const src = codeEl.value;
+        const opt = document.getElementById("optimize").checked;
         let fn, tokenCount;
         try {
           tokenCount = tokenize(src).length - 1; // minus EOF
-          fn = compileSource(src, { repl: true }); // echo a trailing expression
+          // repl:true echoes a trailing expression; optimize folds constants
+          fn = compileSource(src, { repl: true, optimize: opt });
         } catch (err) {
           outEl.innerHTML = `<span class="error">${esc(describe(err))}</span>`;
           bcEl.innerHTML = `<span class="empty">— no bytecode (compilation failed) —</span>`;
@@ -418,7 +431,7 @@ print(primesBelow(50));`,
         const bcText = disassemble(fn);
         const bytes = fn.chunk.code.length;
         bcEl.innerHTML =
-          `<div class="meta">${tokenCount} tokens · ${fn.chunk.constants.length} constants · ${bytes} bytes of bytecode</div>` +
+          `<div class="meta">${tokenCount} tokens · ${fn.chunk.constants.length} constants · ${bytes} bytes of bytecode · ${opt ? "constant folding on — try unticking Optimize" : "unoptimized"}</div>` +
           colourBytecode(bcText);
 
         // Output view
@@ -441,6 +454,7 @@ print(primesBelow(50));`,
       }
 
       document.getElementById("run").onclick = execute;
+      document.getElementById("optimize").addEventListener("change", execute);
       codeEl.addEventListener("keydown", (e) => {
         if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
           e.preventDefault();
