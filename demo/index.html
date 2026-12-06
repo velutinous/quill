@@ -292,6 +292,26 @@ print(squares);
 
 let person = { name: "Ada", born: 1815 };
 print(person.name + " was born in " + str(person.born));`,
+        "Loops & break": `// break leaves a loop early; continue skips to the next turn.
+// Find the first number above 1 divisible by both 7 and 9.
+let n = 1;
+while (true) {
+  n = n + 1;
+  if (n % 7 != 0) { continue; }   // not a multiple of 7 — skip
+  if (n % 9 != 0) { continue; }   // not a multiple of 9 — skip
+  break;                          // found it
+}
+print("first multiple of 7 and 9: " + str(n));
+
+// Sum the numbers 1..100, but stop once the running total passes 1000.
+let total = 0;
+for (let i = 1; i <= 100; i = i + 1) {
+  total = total + i;
+  if (total > 1000) {
+    print("passed 1000 at i = " + str(i) + ", total = " + str(total));
+    break;
+  }
+}`,
         "Prime sieve": `// Sieve of Eratosthenes, returning the primes below n.
 fn primesBelow(n) {
   let sieve = [];
